@@ -4,7 +4,7 @@ End-to-end test automation for **K-Tour (HeriStepAI)**, a geofenced audio food t
 app speaks a narration in the tourist's language when they walk up to a street-food stall. Shop owners pay
 to list their stalls, and admins reconcile the bank transfers in a web portal.
 
-> **Outcome: 149 automated tests across 3 layers, plus a k6 load test, found 16 confirmed bugs, 4 of them critical.**
+> **Outcome: 149 automated tests across 3 layers, plus a k6 load test, found 17 confirmed bugs, 4 of them critical.**
 > The critical ones: anyone can reset the admin password, stall edits are never saved, an anonymous sign-up
 > can run script in the admin portal, and the Android app crashes on launch.
 > See **[BUGS.md](BUGS.md)** for each one, with steps, impact, root cause (file:line) and fix,

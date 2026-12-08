@@ -7,9 +7,9 @@ when it is fixed, so the marker can be removed and the test kept as a regression
 | | |
 |---|---|
 | **System under test** | `KhanhChung2k5/k_tour` @ `c6b998c` — ASP.NET Core 8 API + MVC admin portal + PostgreSQL 16 (Docker); .NET MAUI Android app on a real phone (OPPO A31, Android 9) |
-| **Test date** | 2026-12-07 |
+| **Test date** | 2026-12-07 – 08 |
 | **Environment** | Local, isolated: `docker compose up` (throwaway DB, no production data touched) |
-| **Result** | 16 confirmed defects (4 critical, 4 high, 6 medium, 2 low) + 1 latent |
+| **Result** | 17 confirmed defects (4 critical, 5 high, 6 medium, 2 low) + 1 latent |
 
 ## Summary
 
@@ -23,6 +23,7 @@ when it is fixed, so the marker can be removed and the test kept as a regression
 | [BUG-03](#bug-03) | 🟠 High | Unpaid POIs are published immediately (listing-fee bypass) | SEC-05 |
 | [BUG-04](#bug-04) | 🟠 High | Any logged-in user can read visit logs and GPS coordinates of every POI | SEC-02 |
 | [BUG-10](#bug-10) | 🟠 High | Priority 99 outranks every paid tier but is billed at the cheapest tier | SEC-08 |
+| [BUG-17](#bug-17) | 🟠 High | App crashes on launch when SecureStorage can't be decrypted (no recovery) | MOB-* (device) |
 | [BUG-05](#bug-05) | 🟡 Medium | Race condition creates duplicate payment records | CON-01, CON-02 |
 | [BUG-06](#bug-06) | 🟡 Medium | Anonymous visits can be attributed to any user | SEC-06 |
 | [BUG-09](#bug-09) | 🟡 Medium | No input validation on POI create/update | POI-16 (×8) |
@@ -256,3 +257,37 @@ Reproduced in MOB-03 (2/2 runs) and MOB-06. It hits most often on the first fix 
 **A production POI sits ~110 km from its street** · ℹ️ Data quality (production catalogue)
 
 "Cup Đẹp – Beauty In A Cup" (id 15) has longitude `105.6758`. Every other stall on Hồ Thị Kỷ is at `106.67…`, so this is almost certainly a typo for `106.6758`. Tourists will never trigger its geofence. Found while loading the real catalogue for the device tests; reported, not changed.
+
+---
+
+## BUG-17
+**App crashes on launch when SecureStorage can't be decrypted** · 🟠 High · Robustness / Release blocker (conditional)
+
+**Steps:** Launch the app on a device whose Android Keystore has lost (or cannot verify) the master key
+that backs MAUI SecureStorage — e.g. after a keystore reset, an OS event, or, as seen here, intermittent
+hardware-keystore MAC failures on an OPPO/MediaTek device.
+**Expected:** The app notices the stored keyset is unreadable, clears SecureStorage, and starts fresh
+(the device key simply regenerates; the worst case is the user has to unlock the paywall again).
+**Actual:** Unhandled exception on the main thread before the first screen — the app crash-loops and is
+unusable until it is reinstalled:
+```
+FATAL EXCEPTION: main
+Caused by: javax.crypto.AEADBadTagException
+Caused by: android.security.KeyStoreException: Signature/MAC verification failed
+    at androidx.security.crypto.EncryptedSharedPreferences.create(...)
+    at AndroidX.Security.Crypto.EncryptedSharedPreferences.Create(...)
+```
+Full log: [`evidence/BUG-17-securestorage-keystore-crash-logcat.txt`](evidence/BUG-17-securestorage-keystore-crash-logcat.txt)
+
+**Impact:** A returning user whose keystore entry becomes unreadable can never open the app again without
+reinstalling — and reinstalling loses their unlocked subscription. This is a well-known MAUI/Xamarin failure
+mode (`EncryptedSharedPreferences` + Tink), so it should be handled defensively.
+**Root cause:** The first SecureStorage access at start-up is not guarded. `AndroidKeysetManager` reads the
+existing keyset and rethrows the keystore `AEADBadTagException` instead of the app catching it.
+**Fix:** Wrap the first SecureStorage read in `try/catch`; on failure call `SecureStorage.RemoveAll()`
+(or delete the `*_preferences` shared-prefs file + its keyset) and retry once. Add a launch smoke test that
+starts the app with a deliberately corrupted keyset.
+
+> Note: on the test device this was triggered by the hardware keystore itself failing MAC verification
+> intermittently after a reboot (not by the test code). The defect is that the app has **no recovery path**
+> for it. The other mobile tests (MOB-01…06) pass when the device keystore is healthy.
