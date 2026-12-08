@@ -31,8 +31,8 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
-      - run: npx playwright install --with-deps chromium
-      - run: npm test # api + web projects
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm test # api + web (Chromium) + cross-browser smoke/a11y (Firefox, WebKit)
 
       - name: Server logs on failure
         if: failure()

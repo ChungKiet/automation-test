@@ -33,6 +33,20 @@ export default defineConfig({
         video: 'retain-on-failure',
       },
     },
+    // Cross-browser: run the critical smoke journey + accessibility checks on Firefox and WebKit too.
+    // (The full web suite runs on Chromium above; re-running every test on 3 engines adds little signal.)
+    {
+      name: 'web-firefox',
+      testDir: './tests/web',
+      grep: /@smoke|@a11y/,
+      use: { ...devices['Desktop Firefox'], baseURL: WEB_URL, locale: 'vi-VN', screenshot: 'only-on-failure' },
+    },
+    {
+      name: 'web-webkit',
+      testDir: './tests/web',
+      grep: /@smoke|@a11y/,
+      use: { ...devices['Desktop Safari'], baseURL: WEB_URL, locale: 'vi-VN', screenshot: 'only-on-failure' },
+    },
     {
       // Real Android device via Appium. One phone → serial execution. Excluded from default runs.
       name: 'mobile',

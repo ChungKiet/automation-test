@@ -4,7 +4,7 @@ End-to-end test automation for **K-Tour (HeriStepAI)**, a geofenced audio food t
 app speaks a narration in the tourist's language when they walk up to a street-food stall. Shop owners pay
 to list their stalls, and admins reconcile the bank transfers in a web portal.
 
-> **Outcome: 149 automated tests across 3 layers, plus a k6 load test, found 17 confirmed bugs, 4 of them critical.**
+> **Outcome: 150+ automated tests across 3 layers, plus a k6 load test, found 19 confirmed bugs, 4 of them critical.**
 > The critical ones: anyone can reset the admin password, stall edits are never saved, an anonymous sign-up
 > can run script in the admin portal, and the Android app crashes on launch.
 > See **[BUGS.md](BUGS.md)** for each one, with steps, impact, root cause (file:line) and fix,
@@ -23,7 +23,9 @@ to list their stalls, and admins reconcile the bank transfers in a web portal.
 | Layer | Tool | Tests | What it proves |
 |---|---|---:|---|
 | **API** | Playwright `APIRequestContext` + zod | 135 | Role × endpoint matrix (19 × 4), auth & JWT tampering, POI CRUD & IDOR, tiered listing fees, subscription lifecycle, abuse cases, race conditions |
-| **Web admin portal** | Playwright UI, page objects | 8 | Shop-owner journey from sign-up to a live, narrated stall (two browsers: owner and admin), portal access control, stored XSS, crash resilience |
+| **Web admin portal** | Playwright UI, page objects | 10 | Shop-owner journey from sign-up to a live, narrated stall (two browsers: owner and admin), portal access control, stored XSS, crash resilience |
+| **Accessibility** | axe-core + Playwright | 2 | WCAG 2.0/2.1 AA scan of the login page and admin dashboard (serious/critical gated) |
+| **Cross-browser** | Playwright | smoke + a11y | The critical journey and the a11y scans also run on **Firefox** and **WebKit** |
 | **Mobile, real Android phone** | Appium 2 + UiAutomator2, driven from Playwright | 6 | Paywall ⇄ bank-transfer reconciliation, catalogue, **GPS-mocked geofence walk-ins**: narration spoken, visit logged, cooldown, overlapping-POI priority, duplicate counting |
 | **Load** | k6 (Docker) | 3 scenarios | Mobile traffic mix: catalogue browsing, geofence visits, device heartbeats |
 

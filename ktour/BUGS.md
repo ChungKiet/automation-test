@@ -9,7 +9,7 @@ when it is fixed, so the marker can be removed and the test kept as a regression
 | **System under test** | `KhanhChung2k5/k_tour` @ `c6b998c` — ASP.NET Core 8 API + MVC admin portal + PostgreSQL 16 (Docker); .NET MAUI Android app on a real phone (OPPO A31, Android 9) |
 | **Test date** | 2026-12-07 – 08 |
 | **Environment** | Local, isolated: `docker compose up` (throwaway DB, no production data touched) |
-| **Result** | 17 confirmed defects (4 critical, 5 high, 6 medium, 2 low) + 1 latent |
+| **Result** | 19 confirmed defects (4 critical, 5 high, 8 medium, 2 low) + 1 latent |
 
 ## Summary
 
@@ -30,6 +30,8 @@ when it is fixed, so the marker can be removed and the test kept as a regression
 | [BUG-13](#bug-13) | 🟡 Medium | One empty-named POI takes the admin POI page down (500) | WEB-12 |
 | [BUG-15](#bug-15) | 🟡 Medium | Geofence visits are only recorded while the Map tab has been opened | MOB-04 |
 | [BUG-16](#bug-16) | 🟡 Medium | Geofence race: one walk-in is counted (and announced) twice | MOB-06 |
+| [BUG-18](#bug-18) | 🟡 Medium | Login page fails WCAG AA colour contrast | WEB-20 |
+| [BUG-19](#bug-19) | 🟡 Medium | Admin dashboard: button with no name + image with no alt text | WEB-21 |
 | [BUG-07](#bug-07) | 🟢 Low | Rejected shop owner sees "Invalid credentials" | OWN-02 |
 | [BUG-08](#bug-08) | 🟢 Low | Visits for non-existent POIs are accepted and silently dropped | SEC-07 |
 | [LATENT-01](#latent-01) | 🟠 High (once BUG-02 is fixed) | Owners can change their own Priority / Rating / ReviewCount | SEC-03, SEC-04 |
@@ -301,3 +303,34 @@ shared-prefs file (because `RemoveAll()` itself throws on a corrupt keyset), the
 > for it — now fixed. (A separate ColorOS "Theia" no-focus-window watchdog on this specific unit also killed
 > the slow cold start during that session; that is a device-state issue, not the SecureStorage defect. The
 > mobile tests MOB-01…06 pass when the device keystore is healthy and no heal is needed.)
+
+---
+
+# Accessibility (axe-core · WCAG 2.0/2.1 AA)
+
+Scanned with `@axe-core/playwright`; only **serious/critical** impact is gated (those block keyboard and
+screen-reader users), the full violation list is attached to the HTML report.
+
+## BUG-18
+**Login page fails WCAG AA colour contrast** · 🟡 Medium · Accessibility
+
+**Steps:** Open `/Auth/Login` → axe scan (WEB-20).
+**Actual:** 3 elements fall below the WCAG 2 AA contrast ratio (`color-contrast`, impact *serious*) — low-contrast
+placeholder/label/muted text on the login form.
+**Impact:** Users with low vision cannot reliably read the form; the page fails WCAG 2.1 AA (1.4.3).
+**Fix:** Raise foreground/background contrast to ≥ 4.5:1 for normal text (≥ 3:1 for large text). Check the
+muted greys and the primary button text against their backgrounds.
+
+---
+
+## BUG-19
+**Admin dashboard: a control has no accessible name and an image has no alt text** · 🟡 Medium · Accessibility
+
+**Steps:** Log in as admin → `/Home/Dashboard` → axe scan (WEB-21).
+**Actual:** `button-name` (impact *critical*): a `<button>` (icon-only) exposes no text to assistive tech, so a
+screen reader announces only "button". `image-alt` (impact *critical*): an `<img>` has no `alt`, so it is
+unlabeled. (Colour-contrast issues are also present on this page.)
+**Impact:** Screen-reader users cannot tell what the control does or what the image conveys — WCAG 2.1 A
+(1.1.1, 4.1.2).
+**Fix:** Add `aria-label` (or visually-hidden text) to icon-only buttons; add meaningful `alt` to images
+(or `alt=""` if decorative).
