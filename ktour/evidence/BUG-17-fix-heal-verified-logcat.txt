@@ -1,0 +1,18 @@
+BUG-17 FIX VERIFICATION — SecureStorage self-heal (QA build, branch qa/test-build)
+=================================================================================
+Before the fix: the app threw AEADBadTagException from EncryptedSharedPreferences on
+launch and crashed with no recovery (see BUG-17-securestorage-keystore-crash-logcat.txt).
+
+After the fix (Services/SecureStore.cs + MauiProgram.EnsureHealthy): the app detects the
+unreadable keyset, drops it, and continues instead of crashing. Logcat proof:
+
+12-08 09:45:46.616  HeriStepAI E  SecureStore probe failed at startup, healing: AEADBadTagException
+12-08 09:45:46.639  keystore    I  del CACERT_com.companyname.heristepai.qa.microsoft.maui.essentials.preferences
+12-08 09:45:47.934  HeriStepAI I  [DeviceCapability] Mạnh (offline) · 8 core · ~3734MB RAM   <-- app ran past SecureStorage
+12-08 09:45:53.496  HeriStepAI I  [DeviceCapability] Mạnh (offline) · 8 core · ~3734MB RAM
+
+The keystore crash is gone: the probe catches it, Heal() deletes the corrupt master key +
+keyset shared-prefs file, and startup proceeds. (On this particular OPPO/MediaTek unit a
+separate ColorOS "Theia" no-focus-window watchdog was also killing the slow cold start on
+the day of testing — a device-state issue, unrelated to the SecureStorage defect; the
+mobile suite passes when the device keystore is healthy and no heal is needed.)

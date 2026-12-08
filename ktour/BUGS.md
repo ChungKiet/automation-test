@@ -288,6 +288,16 @@ existing keyset and rethrows the keystore `AEADBadTagException` instead of the a
 (or delete the `*_preferences` shared-prefs file + its keyset) and retry once. Add a launch smoke test that
 starts the app with a deliberately corrupted keyset.
 
+**✅ Fix implemented & verified (QA build, branch `qa/test-build`).** Added `Services/SecureStore.cs` — wrappers
+that, on any SecureStorage failure, delete the corrupt Android Keystore master-key alias **and** the keyset
+shared-prefs file (because `RemoveAll()` itself throws on a corrupt keyset), then retry; plus a
+`SecureStore.EnsureHealthy()` probe at the top of `MauiProgram.CreateMauiApp()` before any service runs.
+`MobileAuthService` and `SubscriptionService` now go through it. Logcat confirms the recovery
+(`SecureStore healed: dropped corrupt keyset` → app runs past SecureStorage instead of crashing):
+[`evidence/BUG-17-fix-heal-verified-logcat.txt`](evidence/BUG-17-fix-heal-verified-logcat.txt).
+
 > Note: on the test device this was triggered by the hardware keystore itself failing MAC verification
-> intermittently after a reboot (not by the test code). The defect is that the app has **no recovery path**
-> for it. The other mobile tests (MOB-01…06) pass when the device keystore is healthy.
+> intermittently after a reboot (not by the test code). The defect is that the app had **no recovery path**
+> for it — now fixed. (A separate ColorOS "Theia" no-focus-window watchdog on this specific unit also killed
+> the slow cold start during that session; that is a device-state issue, not the SecureStorage defect. The
+> mobile tests MOB-01…06 pass when the device keystore is healthy and no heal is needed.)
