@@ -1,0 +1,28 @@
+{
+  "name": "ktour-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API & security test automation for the K-Tour (HeriStepAI) geofenced audio-tour platform",
+  "scripts": {
+    "sut:up": "docker compose up -d --build --wait",
+    "sut:down": "docker compose down -v",
+    "test": "playwright test --project=api --project=web",
+    "test:api": "playwright test --project=api",
+    "test:security": "playwright test --grep @security",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "test:web": "playwright test --project=web",
+    "test:mobile": "playwright test --project=mobile --workers=1",
+    "appium": "appium --address 127.0.0.1 --port 4723",
+    "load": "docker run --rm -i --network ktour-sut_default -e BASE_URL=http://api:8080 -v \"%cd%/load/results:/out\" grafana/k6 run - < load/mobile-traffic.js",
+    "seed:real": "python seed/seed-real-pois.py | docker compose exec -T db psql -q -U postgres -d heristepai -v ON_ERROR_STOP=1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "appium": "^2.19.0",
+    "typescript": "^5.7.0",
+    "webdriverio": "^9.32.0",
+    "zod": "^3.24.0"
+  }
+}

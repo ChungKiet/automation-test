@@ -1,0 +1,66 @@
+# K-Tour (HeriStepAI) system under test — API + PostgreSQL, fully local.
+# Build source defaults to the public GitHub repo; point KTOUR_SRC at a local
+# checkout to test uncommitted changes (see .env.example).
+name: ktour-sut
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: heristepai
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${KTOUR_DB_PORT:-5544}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d heristepai"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data # throwaway DB: every `up` starts clean
+
+  api:
+    build:
+      context: ${KTOUR_SRC:-https://github.com/KhanhChung2k5/k_tour.git#main}
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      PORT: "8080"
+      SUPABASE_CONNECTION_STRING: "Host=db;Port=5432;Database=heristepai;Username=postgres;Password=postgres;SslMode=Disable"
+      JWT_SECRET_KEY: "local-test-only-secret-key-0123456789abcdef"
+      JWT_ISSUER: HeriStepAI
+      JWT_AUDIENCE: HeriStepAIUsers
+    ports:
+      - "${KTOUR_API_PORT:-5080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  web:
+    build:
+      context: ${KTOUR_SRC:-https://github.com/KhanhChung2k5/k_tour.git#main}
+      dockerfile: Dockerfile.Web
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      PORT: "5000"
+      SUPABASE_CONNECTION_STRING: "Host=db;Port=5432;Database=heristepai;Username=postgres;Password=postgres;SslMode=Disable"
+      API_BASE_URL: "http://api:8080/api/"
+      JWT_SECRET_KEY: "local-test-only-secret-key-0123456789abcdef"
+      JWT_ISSUER: HeriStepAI
+      JWT_AUDIENCE: HeriStepAIUsers
+    ports:
+      - "${KTOUR_WEB_PORT:-5081}:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000' || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40

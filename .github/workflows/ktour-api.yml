@@ -1,0 +1,51 @@
+name: K-Tour API + web tests
+
+on:
+  push:
+    paths: ['ktour/**', '.github/workflows/ktour-api.yml']
+  pull_request:
+    paths: ['ktour/**']
+  schedule:
+    - cron: '0 1 * * *' # nightly against the latest k_tour main
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: ktour
+
+jobs:
+  api-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start system under test (API + web portal + PostgreSQL)
+        run: docker compose up -d --build --wait
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ktour/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm test # api + web projects
+
+      - name: Server logs on failure
+        if: failure()
+        run: docker compose logs api web --tail 300
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ktour-report
+          path: |
+            ktour/playwright-report
+            ktour/test-results/junit.xml
+          retention-days: 14
+
+      - if: always()
+        run: docker compose down -v
